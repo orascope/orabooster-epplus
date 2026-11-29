@@ -2561,6 +2561,51 @@ namespace EPPlusTest
             }
         }
 
+        // #70: the fill of the markers of a line or radar series. One fill, before the border of the markers, and c:spPr after
+        // c:symbol and c:size; Color.Empty takes it off again.
+        [TestMethod]
+        public void Line_and_radar_series_have_a_marker_colour()
+        {
+            using (var p = new ExcelPackage())
+            {
+                var line = (ExcelLineChartSerie)FormatChart(p, eChartType.LineMarkers, "Line").Series[0];
+                Assert.AreEqual(System.Drawing.Color.Empty, line.MarkerColor);
+                line.MarkerLineColor = s_blue;   // the border first: the fill still goes before a:ln
+                line.MarkerColor = s_green;
+                line.MarkerColor = s_red;        // set again: still one fill
+                line.MarkerSize = 7;             // c:size after c:spPr was made: it goes before it
+                var radar = (ExcelRadarChartSerie)FormatChart(p, eChartType.RadarMarkers, "Radar").Series[0];
+                radar.MarkerColor = s_green;
+                var off = (ExcelLineChartSerie)FormatChart(p, eChartType.LineMarkers, "Off").Series[0];
+                off.MarkerColor = s_green;
+                off.MarkerColor = System.Drawing.Color.Empty;
+
+                Func<XmlNode, string> plain = n => n.InnerXml.Replace(" xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"", "").Replace(" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"", "");
+                XmlElement lineSpace = SavedSheet(p, "xl/charts/chart1.xml");
+                var ns = ChartNs(lineSpace);
+                AssertSeriesAreValid(lineSpace, "line");
+                XmlNode marker = lineSpace.SelectSingleNode("//c:ser[1]/c:marker", ns);
+                Assert.AreEqual("<a:solidFill><a:srgbClr val=\"C00000\" /></a:solidFill><a:ln><a:solidFill><a:srgbClr val=\"0070C0\" /></a:solidFill></a:ln>", plain(marker.SelectSingleNode("c:spPr", ns)));
+                string order = string.Join(",", marker.ChildNodes.OfType<XmlElement>().Select(e => e.LocalName));
+                Assert.IsTrue(order == "symbol,size,spPr" || order == "size,spPr", order);
+
+                XmlElement radarSpace = SavedSheet(p, "xl/charts/chart2.xml");
+                AssertSeriesAreValid(radarSpace, "radar");
+                Assert.AreEqual("<a:solidFill><a:srgbClr val=\"00B050\" /></a:solidFill>", plain(radarSpace.SelectSingleNode("//c:ser[1]/c:marker/c:spPr", ChartNs(radarSpace))));
+
+                XmlElement offSpace = SavedSheet(p, "xl/charts/chart3.xml");
+                Assert.IsNull(offSpace.SelectSingleNode("//c:ser[1]/c:marker/c:spPr", ChartNs(offSpace)), "taken off");
+
+                using (var r = Reload(p))
+                {
+                    var rl = (ExcelLineChartSerie)((ExcelChart)r.Workbook.Worksheets["Line"].Drawings[0]).Series[0];
+                    Assert.AreEqual(s_red.ToArgb() | unchecked((int)0xFF000000), rl.MarkerColor.ToArgb());
+                    var ro = (ExcelLineChartSerie)((ExcelChart)r.Workbook.Worksheets["Off"].Drawings[0]).Series[0];
+                    Assert.AreEqual(System.Drawing.Color.Empty, ro.MarkerColor);
+                }
+            }
+        }
+
         // #34 (B5 of #8): saving and loading with asynchronous input and output.
         // A stream like the response of a web server that does not allow synchronous input and output: every synchronous read,
         // write and flush throws.

@@ -450,6 +450,33 @@ static class Issues
             }
         }
 
+        // #70: the fill colour of the markers of line and radar series. Line: the first series green (line, border and fill), the
+        // second with a red fill only; radar: a blue fill. marker-in-excel.ps1 reads the marker colours back from Excel.
+        {
+            using (var p = new ExcelPackage())
+            {
+                var ws = p.Workbook.Worksheets.Add("Markers");
+                ws.Cells["A1"].Value = "T"; ws.Cells["B1"].Value = "CPU"; ws.Cells["C1"].Value = "IO";
+                for (int r = 2; r <= 6; r++) { ws.Cells[r, 1].Value = "T" + (r - 1); ws.Cells[r, 2].Value = 10 + r * 3 % 7; ws.Cells[r, 3].Value = 4 + r * 5 % 6; }
+                var green = System.Drawing.Color.FromArgb(0x2E, 0x7D, 0x32);
+                var line = ws.Drawings.AddChart("Line", eChartType.LineMarkers);
+                var s1 = (ExcelLineChartSerie)line.Series.Add("B2:B6", "A2:A6");
+                s1.HeaderAddress = new ExcelAddress("'Markers'!B1");
+                s1.LineColor = green; s1.MarkerLineColor = green; s1.MarkerColor = green;
+                var s2 = (ExcelLineChartSerie)line.Series.Add("C2:C6", "A2:A6");
+                s2.HeaderAddress = new ExcelAddress("'Markers'!C1");
+                s2.MarkerColor = System.Drawing.Color.FromArgb(0xC6, 0x28, 0x28);
+                line.SetPosition(1, 0, 4, 0);
+                line.SetSize(480, 300);
+                var radar = ws.Drawings.AddChart("Radar", eChartType.RadarMarkers);
+                var rs = (ExcelRadarChartSerie)radar.Series.Add("B2:B6", "A2:A6");
+                rs.MarkerColor = System.Drawing.Color.FromArgb(0x15, 0x65, 0xC0);
+                radar.SetPosition(17, 0, 4, 0);
+                radar.SetSize(480, 300);
+                p.SaveAs(new FileInfo(Path.Combine(a_dir, "issue70_marker_colour.xlsx")));
+            }
+        }
+
         // #35: encrypted workbooks, password "orabooster": standard and agile encryption. open-in-excel.ps1 opens the files whose
         // names start with issue35_encrypted with that password; Excel must show 200 rows.
         foreach (EncryptionVersion version in new[] { EncryptionVersion.Standard, EncryptionVersion.Agile })

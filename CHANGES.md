@@ -1,5 +1,15 @@
 # Changes in orabooster-epplus
 
+## 4.5.3.8-ora.6 (not released yet)
+
+- **#70** The fill colour of the markers of a line series and of a radar series: `ExcelLineChartSerie.MarkerColor` and `ExcelRadarChartSerie.MarkerColor` (`c:marker/c:spPr/a:solidFill`). They had `MarkerLineColor` (line) or nothing, so a series given a colour of its own kept markers in the automatic colour of its index; the only way was a format per point (`DataPoints[i].MarkerFill`), and the legend kept the automatic colour anyway. Found when OraBooster gave chart series their colours (OraBooster issue 730).
+  - `EPPlus/Drawing/Chart/ExcelChartSerie.cs` (`GetMarkerFill`, `SetMarkerFill`), `ExcelLineChartSerie.cs`, `ExcelRadarChartSerie.cs`.
+  - One fill in the markers: the setter removes the fill that is there (`noFill`, `solidFill`, `gradFill`, `blipFill`, `pattFill`, `grpFill`) before it writes its own, as #19 does for series. `c:spPr` goes after `c:symbol` and `c:size`, and the fill before `a:ln` (the border of `MarkerLineColor`), whichever is set first (`SerieNodeOrder`).
+  - `Color.Empty` when the series has no marker colour of its own (Excel uses the automatic colour); setting `Color.Empty` takes it off, and an empty `c:spPr` with it. `ExcelScatterChartSerie.MarkerColor` stays as it was (black when not set).
+  - **What a caller of ora.5 can see differently:** nothing; a series that does not set the new property is saved as before. The samples of `SaveBench` (`charts`, `variety`, `keep`, `autofitrandom` and the issue samples, 29 workbooks) are part by part the same as with the ora.5 code.
+  - Checked in Excel 16: `issue70_marker_colour.xlsx` of `SaveBench issues` (a line chart with a series green in line, marker border and marker fill and a series with a red marker fill only; a radar chart with a blue marker fill) opens without a repair, and `tools/SaveBench/marker-in-excel.ps1` reads back the marker fills that were set and the automatic colour for the rest.
+  - Tests: 1 new (`Line_and_radar_series_have_a_marker_colour`). Whole suite: 1,238 passed, 0 failed, 214 skipped.
+
 ## 4.5.3.8-ora.5 (2026-11-27, OraScope Co.,Ltd.)
 
 The B items of the candidate list in #8, taken one at a time: the export of a range (B6), asynchronous save and load (B5), table styles of the workbook (B3), the data bar options of Excel 2010 (B4), slicers of tables (B1), and pivot tables (B2: calculated fields, sorting by a data field, label and value filters, filters by items, slicers of pivot tables). Eight fixes were found on the way: #35, #39, #40, #44, #49, #51 and #67 in the library, #58 in a test.

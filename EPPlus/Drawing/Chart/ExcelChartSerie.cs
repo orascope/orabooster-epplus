@@ -34,6 +34,8 @@ using System.Collections.Generic;
 using System.Text;
 using System.Xml;
 using System.Collections;
+using System.Drawing;
+using System.Globalization;
 
 namespace OfficeOpenXml.Drawing.Chart
 {
@@ -291,6 +293,37 @@ namespace OfficeOpenXml.Drawing.Chart
                 }
                 return _border;
             }
+        }
+
+        // orabooster-epplus: issue #70. The fill of the markers of a series (c:marker/c:spPr), for the line and radar series that had
+        // no member for it. A shape has one fill: the other fills of the markers are removed before the colour is written, as in #19.
+        const string MarkerFillPath = "c:marker/c:spPr/a:solidFill/a:srgbClr/@val";
+        static readonly string[] MarkerFills = { "a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill" };
+
+        internal Color GetMarkerFill()
+        {
+            string color = GetXmlNodeString(MarkerFillPath);
+            return color == "" ? Color.Empty : Color.FromArgb(255, Color.FromArgb(Convert.ToInt32(color, 16)));
+        }
+
+        internal void SetMarkerFill(Color value)
+        {
+            XmlNode spPr = TopNode.SelectSingleNode("c:marker/c:spPr", NameSpaceManager);
+            if (spPr != null)
+            {
+                foreach (string f in MarkerFills)
+                {
+                    XmlNode old = spPr.SelectSingleNode(f, NameSpaceManager);
+                    if (old != null) spPr.RemoveChild(old);
+                }
+            }
+            if (value.IsEmpty)
+            {
+                // back to the automatic colour: an empty c:spPr is left out
+                if (spPr != null && !spPr.HasChildNodes) spPr.ParentNode.RemoveChild(spPr);
+                return;
+            }
+            SetXmlNodeString(MarkerFillPath, value.ToArgb().ToString("X8", CultureInfo.InvariantCulture).Substring(2), true);
         }
 
         // orabooster-epplus: issue #19. Puts a new child of c:ser where the schema has it: before the first child that comes later
