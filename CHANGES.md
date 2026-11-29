@@ -1,6 +1,8 @@
 # Changes in orabooster-epplus
 
-## 4.5.3.8-ora.6 (not released yet)
+## 4.5.3.8-ora.6 (2026-11-30, OraScope Co.,Ltd.)
+
+One addition for charts, asked for by OraBooster: the fill colour of the markers of line and radar series. No fix. The public API: none of the 5,754 members of ora.5 is gone, 4 are new (the two properties); the dependencies of the package are the same. A workbook that does not set the new property is saved exactly as by ora.5 (the samples of `tools/SaveBench` were compared part by part with the code of the ora.5 tag).
 
 - **#70** The fill colour of the markers of a line series and of a radar series: `ExcelLineChartSerie.MarkerColor` and `ExcelRadarChartSerie.MarkerColor` (`c:marker/c:spPr/a:solidFill`). They had `MarkerLineColor` (line) or nothing, so a series given a colour of its own kept markers in the automatic colour of its index; the only way was a format per point (`DataPoints[i].MarkerFill`), and the legend kept the automatic colour anyway. Found when OraBooster gave chart series their colours (OraBooster issue 730).
   - `EPPlus/Drawing/Chart/ExcelChartSerie.cs` (`GetMarkerFill`, `SetMarkerFill`), `ExcelLineChartSerie.cs`, `ExcelRadarChartSerie.cs`.
