@@ -58,6 +58,19 @@ namespace OfficeOpenXml.Drawing.Chart
         /// Waterfall: the positions (zero based) of the points that are totals. A total starts at zero and is not added to the points before it.
         /// </summary>
         public int[] Subtotals { get; set; }
+
+        /// <summary>
+        /// The fill of the series (orabooster-epplus: issue #73): the columns of a histogram, Pareto or waterfall chart, the boxes of a
+        /// box and whisker chart, the bars of a funnel, the rectangles or rings of a treemap or sunburst.
+        /// Color.Empty (the default) leaves the colour of the series to the colour part of the chart.
+        /// </summary>
+        public System.Drawing.Color Color { get; set; }
+
+        /// <summary>
+        /// Pareto chart: the colour of the line of the running share that belongs to this series (orabooster-epplus: issue #73).
+        /// Color.Empty (the default) leaves it to the colour part of the chart. Other chart types do not use it.
+        /// </summary>
+        public System.Drawing.Color LineColor { get; set; }
     }
 
     /// <summary>
@@ -234,6 +247,12 @@ namespace OfficeOpenXml.Drawing.Chart
             return SecurityElement.Escape(text ?? "");
         }
 
+        // RRGGBB, without the alpha channel
+        static string Rgb(System.Drawing.Color c)
+        {
+            return (c.ToArgb() & 0xFFFFFF).ToString("X6", CultureInfo.InvariantCulture);
+        }
+
         static string Number(double value)
         {
             return value.ToString("R", CultureInfo.InvariantCulture);
@@ -272,13 +291,21 @@ namespace OfficeOpenXml.Drawing.Chart
                 string id = i.ToString(CultureInfo.InvariantCulture);
                 sb.Append("<cx:series layoutId=\"" + LayoutId + "\">");
                 AppendName(sb, s);
+                // orabooster-epplus: issue #73. CT_Series of [MS-ODRAWXML]: tx, spPr, valueColors, valueColorPositions, dataPt, dataLabels, dataId ...
+                if (!s.Color.IsEmpty) sb.Append("<cx:spPr><a:solidFill><a:srgbClr val=\"" + Rgb(s.Color) + "\" /></a:solidFill></cx:spPr>");
                 if (DataLabels) AppendDataLabels(sb);
                 sb.Append("<cx:dataId val=\"" + id + "\" />");
                 AppendLayout(sb, s);
                 if (ChartType == eChartExType.Pareto) sb.Append("<cx:axisId val=\"1\" />");
                 sb.Append("</cx:series>");
                 // the line of a Pareto chart is a series of its own that belongs to the columns
-                if (ChartType == eChartExType.Pareto) sb.Append("<cx:series layoutId=\"paretoLine\" ownerIdx=\"" + id + "\"><cx:axisId val=\"2\" /></cx:series>");
+                if (ChartType == eChartExType.Pareto)
+                {
+                    sb.Append("<cx:series layoutId=\"paretoLine\" ownerIdx=\"" + id + "\">");
+                    // orabooster-epplus: issue #73. The line is the outline of this series: spPr before axisId
+                    if (!s.LineColor.IsEmpty) sb.Append("<cx:spPr><a:ln><a:solidFill><a:srgbClr val=\"" + Rgb(s.LineColor) + "\" /></a:solidFill></a:ln></cx:spPr>");
+                    sb.Append("<cx:axisId val=\"2\" /></cx:series>");
+                }
             }
             sb.Append("</cx:plotAreaRegion>");
             AppendAxes(sb);

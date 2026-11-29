@@ -2606,6 +2606,59 @@ namespace EPPlusTest
             }
         }
 
+        // #73: the colour of a series of a chart of Excel 2016, and of the line of a Pareto chart, in the order of CT_Series; a series
+        // without a colour is written as before
+        [TestMethod]
+        public void Series_of_extended_charts_have_a_colour()
+        {
+            foreach (eChartExType type in Enum.GetValues(typeof(eChartExType)))
+            {
+                using (var p = new ExcelPackage())
+                {
+                    ExcelChartEx chart = ExtendedChart(p, type);
+                    bool hierarchy = type == eChartExType.Treemap || type == eChartExType.Sunburst;
+                    var s = chart.Series.Add("C2:C7", hierarchy ? "A2:B7" : "B2:B7");
+                    s.HeaderAddress = chart.WorkSheet.Cells["C1"];
+                    s.Color = s_green;
+                    s.LineColor = s_red;
+                    if (type == eChartExType.BoxWhisker) chart.Series.Add("C2:C7", "B2:B7");   // a second series without a colour
+
+                    XmlElement space = SavedSheet(p, "xl/charts/chartEx1.xml");
+                    var ns = CxNs(space);
+                    XmlNode first = space.SelectSingleNode("cx:chart/cx:plotArea/cx:plotAreaRegion/cx:series[1]", ns);
+                    string order = string.Join(",", first.ChildNodes.OfType<XmlElement>().Select(e => e.LocalName));
+                    Assert.IsTrue(order.StartsWith("tx,spPr,", StringComparison.Ordinal), type + ": " + order);
+                    Assert.AreEqual("00B050", first.SelectSingleNode("cx:spPr/a:solidFill/a:srgbClr/@val", ns).Value, type.ToString());
+                    Assert.AreEqual(1, first.SelectNodes("cx:spPr/*", ns).Count, type.ToString());
+                    XmlNode line = space.SelectSingleNode("cx:chart/cx:plotArea/cx:plotAreaRegion/cx:series[@layoutId='paretoLine']", ns);
+                    if (type == eChartExType.Pareto)
+                    {
+                        Assert.AreEqual("spPr,axisId", string.Join(",", line.ChildNodes.OfType<XmlElement>().Select(e => e.LocalName)));
+                        Assert.AreEqual("C00000", line.SelectSingleNode("cx:spPr/a:ln/a:solidFill/a:srgbClr/@val", ns).Value);
+                    }
+                    else Assert.IsNull(line, type.ToString());
+                    if (type == eChartExType.BoxWhisker)
+                        Assert.IsNull(space.SelectSingleNode("cx:chart/cx:plotArea/cx:plotAreaRegion/cx:series[2]/cx:spPr", ns), "no colour, no spPr");
+                }
+            }
+        }
+
+        // #73: a chart that sets no colour is written exactly as before
+        [TestMethod]
+        public void Extended_charts_without_a_colour_have_no_shape_properties()
+        {
+            foreach (eChartExType type in Enum.GetValues(typeof(eChartExType)))
+            {
+                using (var p = new ExcelPackage())
+                {
+                    ExcelChartEx chart = ExtendedChart(p, type);
+                    chart.Series.Add("C2:C7", "B2:B7");
+                    XmlElement space = SavedSheet(p, "xl/charts/chartEx1.xml");
+                    Assert.IsNull(space.SelectSingleNode("//cx:spPr", CxNs(space)), type.ToString());
+                }
+            }
+        }
+
         // #34 (B5 of #8): saving and loading with asynchronous input and output.
         // A stream like the response of a web server that does not allow synchronous input and output: every synchronous read,
         // write and flush throws.

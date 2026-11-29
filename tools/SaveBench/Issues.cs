@@ -477,6 +477,35 @@ static class Issues
             }
         }
 
+        // #73: the colours of series of the charts of Excel 2016, one chart of each type on one sheet: the first series green; the
+        // second series of the box and whisker chart red; the line of the Pareto chart red.
+        {
+            using (var p = new ExcelPackage())
+            {
+                var ws = p.Workbook.Worksheets.Add("Colours");
+                ws.Cells["A1"].Value = "Grp"; ws.Cells["B1"].Value = "Name"; ws.Cells["C1"].Value = "Val"; ws.Cells["D1"].Value = "Other";
+                for (int r = 2; r <= 9; r++) { ws.Cells[r, 1].Value = r <= 5 ? "g1" : "g2"; ws.Cells[r, 2].Value = "n" + r; ws.Cells[r, 3].Value = (r * 37) % 23 + 2; ws.Cells[r, 4].Value = (r * 11) % 17 + 1; }
+                var green = System.Drawing.Color.FromArgb(0x2E, 0x7D, 0x32);
+                var red = System.Drawing.Color.FromArgb(0xC6, 0x28, 0x28);
+                int i = 0;
+                foreach (eChartExType type in Enum.GetValues(typeof(eChartExType)))
+                {
+                    var chart = ws.Drawings.AddExtendedChart("Chart_" + type, type);
+                    bool hierarchy = type == eChartExType.Treemap || type == eChartExType.Sunburst;
+                    var s = chart.Series.Add("C2:C9", type == eChartExType.Histogram ? null : hierarchy ? "A2:B9" : "B2:B9");
+                    s.HeaderAddress = new ExcelAddress("'Colours'!C1");
+                    s.Color = green;
+                    s.LineColor = red;
+                    if (type == eChartExType.BoxWhisker) chart.Series.Add("D2:D9", "B2:B9").Color = red;
+                    chart.Title = type.ToString();
+                    chart.SetPosition(1 + (i / 2) * 16, 0, 6 + (i % 2) * 8, 0);
+                    chart.SetSize(420, 280);
+                    i++;
+                }
+                p.SaveAs(new FileInfo(Path.Combine(a_dir, "issue73_chartex_colours.xlsx")));
+            }
+        }
+
         // #35: encrypted workbooks, password "orabooster": standard and agile encryption. open-in-excel.ps1 opens the files whose
         // names start with issue35_encrypted with that password; Excel must show 200 rows.
         foreach (EncryptionVersion version in new[] { EncryptionVersion.Standard, EncryptionVersion.Agile })
