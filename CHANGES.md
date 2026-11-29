@@ -1,6 +1,8 @@
 # Changes in orabooster-epplus
 
-## 4.5.3.8-ora.7 (not released yet)
+## 4.5.3.8-ora.7 (2026-11-30, OraScope Co.,Ltd.)
+
+One addition for the charts of Excel 2016, asked for by OraBooster: the colour of a series and of the line of a Pareto chart. No fix. The public API: none of the 5,758 members of ora.6 is gone, 4 are new (the two properties); the dependencies of the package are the same. A workbook that does not set the new properties is saved exactly as by ora.6 (the samples of `tools/SaveBench` were compared part by part with the code of the ora.6 tag).
 
 - **#73** The colour of a series of a chart of Excel 2016: `ExcelChartExSerie.Color` (the fill of the series) and `ExcelChartExSerie.LineColor` (the line of the running share of a Pareto chart). Every series took the colour of its index from the colour part of the chart. Asked for by OraBooster, whose chart hint `colors=` works on every other chart type.
   - `EPPlus/Drawing/Chart/ExcelChartEx.cs` (`ExcelChartExSerie`, `BuildXml`, `Rgb`). Written from [MS-ODRAWXML] `CT_Series`: `cx:spPr` with one `a:solidFill` right after `cx:tx` (before `cx:dataLabels` and `cx:dataId`); for the line, `cx:spPr/a:ln` in the `paretoLine` series, before `cx:axisId`.
