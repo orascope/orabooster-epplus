@@ -112,5 +112,15 @@ namespace OfficeOpenXml.Drawing.Chart
             }
         }
 
+        /// <summary>
+        /// The fill colour of the markers (orabooster-epplus: issue #70). Color.Empty when the series has none of its own: Excel
+        /// then uses the automatic colour of the series. Setting Color.Empty takes the colour off.
+        /// </summary>
+        public System.Drawing.Color MarkerColor
+        {
+            get { return GetMarkerFill(); }
+            set { SetMarkerFill(value); }
+        }
+
     }
 }

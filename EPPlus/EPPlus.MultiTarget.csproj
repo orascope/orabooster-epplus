@@ -4,7 +4,7 @@
     <TargetFrameworks>netstandard2.1</TargetFrameworks>
     <AssemblyVersion>4.5.3.8</AssemblyVersion>
     <FileVersion>4.5.3.8</FileVersion>
-    <Version>4.5.3.8-ora.5</Version>
+    <Version>4.5.3.8-ora.6</Version>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
 	<PackageIcon>icon.jpg</PackageIcon>
     <PackageLicenseUrl></PackageLicenseUrl>
@@ -21,6 +21,8 @@
     <PackageTags>EPPlus Excel Spreadsheet xlsx ooxml</PackageTags>
     <Copyright>Copyright (C) 2011-2020 Jan Källman, EPPlus Software AB, Rimland; fork changes 2026 OraScope Co.,Ltd.</Copyright>
     <PackageReleaseNotes>
+		4.5.3.8-ora.6
+		- The fill colour of the markers of line and radar series: ExcelLineChartSerie.MarkerColor, ExcelRadarChartSerie.MarkerColor (issue #70).
 		4.5.3.8-ora.5
 		- The export of a range: ToDataTable, ToText and SaveToText (delimited text, the reverse of LoadFromText), ToJson, ToHtml (issue #32).
 		- Saving and loading with asynchronous input and output: SaveAsync, SaveAsAsync, LoadAsync (issue #34).
