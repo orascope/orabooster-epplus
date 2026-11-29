@@ -1,5 +1,14 @@
 # Changes in orabooster-epplus
 
+## 4.5.3.8-ora.7 (not released yet)
+
+- **#73** The colour of a series of a chart of Excel 2016: `ExcelChartExSerie.Color` (the fill of the series) and `ExcelChartExSerie.LineColor` (the line of the running share of a Pareto chart). Every series took the colour of its index from the colour part of the chart. Asked for by OraBooster, whose chart hint `colors=` works on every other chart type.
+  - `EPPlus/Drawing/Chart/ExcelChartEx.cs` (`ExcelChartExSerie`, `BuildXml`, `Rgb`). Written from [MS-ODRAWXML] `CT_Series`: `cx:spPr` with one `a:solidFill` right after `cx:tx` (before `cx:dataLabels` and `cx:dataId`); for the line, `cx:spPr/a:ln` in the `paretoLine` series, before `cx:axisId`.
+  - `Color.Empty` (the default) writes no `cx:spPr`: a chart that sets no colour is written exactly as before.
+  - **What a caller of ora.6 can see differently:** nothing. The samples of `SaveBench` (`charts`, `variety`, `keep`, `autofitrandom` and the issue samples, 30 workbooks) are part by part the same as with the ora.6 code.
+  - Not checked in Excel: the sample `issue73_chartex_colours.xlsx` of `SaveBench issues` (one chart of each of the seven types, the first series green, the second series of the box and whisker chart and the line of the Pareto chart red) was not opened in Excel this time; the order of the elements follows the schema and is checked by the tests.
+  - Tests: 2 new (`Series_of_extended_charts_have_a_colour`, `Extended_charts_without_a_colour_have_no_shape_properties`). Whole suite: 1,240 passed, 0 failed, 214 skipped.
+
 ## 4.5.3.8-ora.6 (2026-11-30, OraScope Co.,Ltd.)
 
 One addition for charts, asked for by OraBooster: the fill colour of the markers of line and radar series. No fix. The public API: none of the 5,754 members of ora.5 is gone, 4 are new (the two properties); the dependencies of the package are the same. A workbook that does not set the new property is saved exactly as by ora.5 (the samples of `tools/SaveBench` were compared part by part with the code of the ora.5 tag).

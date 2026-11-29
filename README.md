@@ -36,6 +36,7 @@ Full list with file names: [CHANGES.md](CHANGES.md). Every change is also marked
 
 | Version | Change |
 |---|---|
+| 4.5.3.8-ora.7 (not released yet) | The colour of a series of a chart of Excel 2016: `chart.Series[0].Color = Color.SeaGreen;`, and the line of a Pareto chart: `LineColor` (#73) |
 | 4.5.3.8-ora.6 | The fill colour of the markers of line and radar series: `((ExcelLineChartSerie)serie).MarkerColor = Color.SeaGreen;` (#70) |
 | 4.5.3.8-ora.5 | The export of a range: `range.ToDataTable()`, `range.ToText(format)` and `range.SaveToText(file)` (CSV, the reverse of `LoadFromText`), `range.ToJson()`, `range.ToHtml()` (#32) |
 | | Asynchronous input and output: `await package.SaveAsAsync(stream)`, `SaveAsAsync(file)`, `SaveAsync()`, `LoadAsync(stream)`, `LoadAsync(file)`. A stream that allows no synchronous writes (an ASP.NET Core response) can be saved to. The package itself is made in memory on the calling thread (#34) |
