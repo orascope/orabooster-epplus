@@ -12,8 +12,12 @@ function Format-Rgb($bgr) {
     return '{0:X2}{1:X2}{2:X2}' -f ($v -band 0xFF), (($v -shr 8) -band 0xFF), (($v -shr 16) -band 0xFF)
 }
 
-$before = @(Get-Process EXCEL -ErrorAction SilentlyContinue | ForEach-Object Id)
+# The process id of the Excel started here is taken from its window handle, so that only that Excel is closed at the end
+# (issue #80: every Excel process started after the script was closed, also one the user opened in the meantime).
+Add-Type -Namespace SaveBenchExcel -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);'
 $xl = New-Object -ComObject Excel.Application
+[uint32]$excelPid = 0
+try { [void][SaveBenchExcel.Win]::GetWindowThreadProcessId([IntPtr][long]$xl.Hwnd, [ref]$excelPid) } catch { $excelPid = 0 }
 $xl.Visible = $false
 $xl.DisplayAlerts = $false
 $failed = 0
@@ -41,6 +45,9 @@ try {
     $xl.Quit()
     [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl)
     Start-Sleep -Seconds 1
-    Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+    if ($excelPid -gt 0) {
+        $left = Get-Process -Id $excelPid -ErrorAction SilentlyContinue
+        if ($left -and $left.ProcessName -eq 'EXCEL') { Stop-Process -Id $excelPid -Force }
+    }
 }
 exit $failed
