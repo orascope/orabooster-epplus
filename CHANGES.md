@@ -27,6 +27,7 @@
   - `Sort` marks the filter for `Apply` only when a column has criteria; with columns that only hide their button it hides and shows no row, as for an autofilter without filter columns.
   - **What a caller of ora.7 can see differently:** only for an autofilter of a loaded workbook that has such columns: `IsFiltered` is false for them, a filter set on one keeps its button hidden, and rows show again when the last filter is taken off. A workbook made by the library had no such column.
   - Tests: 1 new (`AutoFilter_column_that_only_hides_its_button_is_not_a_filter`; it fails on the ora.7 code at `IsFiltered`). Whole suite: 1,241 passed, 0 failed, 214 skipped.
+- **#80** (tools only, not in the package) The scripts of `tools/SaveBench` that open a workbook in a hidden Excel closed every Excel process started after them, so also an Excel the user opened while a script ran, with what was not saved in it. They close only the Excel they started now: the process id comes from the window handle of that Excel (`Application.Hwnd`, `GetWindowThreadProcessId`), and nothing is closed when it can not be found. `autofit-in-excel.ps1`, `cf-in-excel.ps1`, `chart-format-in-excel.ps1`, `filters-in-excel.ps1`, `marker-in-excel.ps1`, `open-in-excel.ps1`, `pivot-in-excel.ps1`, `tablestyle-in-excel.ps1`; `slicer-in-excel.ps1` got it with #76. Each was run again on its sample; no Excel process was left.
 
 ## 4.5.3.8-ora.7 (2026-11-30, OraScope Co.,Ltd.)
 
