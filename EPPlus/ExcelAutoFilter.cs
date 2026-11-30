@@ -169,11 +169,7 @@ namespace OfficeOpenXml
         {
             CheckColumn(column);
             XmlNode old = Node.SelectSingleNode("d:filterColumn[@colId='" + column.ToString(CultureInfo.InvariantCulture) + "']", Ns);
-            if (old != null)
-            {
-                Node.RemoveChild(old);
-                _changed = true;
-            }
+            if (old != null) ClearFilterColumn((XmlElement)old);
         }
 
         /// <summary>
@@ -181,21 +177,62 @@ namespace OfficeOpenXml
         /// </summary>
         public void Clear()
         {
-            foreach (XmlNode old in Node.SelectNodes("d:filterColumn", Ns))
-            {
-                Node.RemoveChild(old);
-                _changed = true;
-            }
+            foreach (XmlNode old in Node.SelectNodes("d:filterColumn", Ns)) ClearFilterColumn((XmlElement)old);
         }
 
         /// <summary>
-        /// True when the column has a filter.
+        /// True when the column has a filter. A column whose filter button is hidden and that filters nothing has none.
         /// </summary>
         /// <param name="column">The column within the autofilter, zero based</param>
         public bool IsFiltered(int column)
         {
             CheckColumn(column);
-            return Node.SelectSingleNode("d:filterColumn[@colId='" + column.ToString(CultureInfo.InvariantCulture) + "']", Ns) != null;
+            XmlElement fc = Node.SelectSingleNode("d:filterColumn[@colId='" + column.ToString(CultureInfo.InvariantCulture) + "']", Ns) as XmlElement;
+            return fc != null && HasCriteria(fc);
+        }
+
+        // orabooster-epplus (issue #77): Excel writes a filterColumn for a column whose button is hidden, with hiddenButton="1"
+        // (or showButton="0") and nothing in it: <filterColumn colId="0" hiddenButton="1"/>. A table whose filter buttons are
+        // switched off has one for every column. Such an element is not a filter, and the attributes stay with the column when
+        // a filter is set on it or taken off.
+        static readonly string[] s_buttonAttributes = { "hiddenButton", "showButton" };
+
+        // True when the filterColumn has criteria: an element in it other than an extension list
+        static bool HasCriteria(XmlElement filterColumn)
+        {
+            foreach (XmlNode child in filterColumn.ChildNodes)
+            {
+                if (child.NodeType == XmlNodeType.Element && child.LocalName != "extLst") return true;
+            }
+            return false;
+        }
+
+        static bool HasButtonAttribute(XmlElement filterColumn)
+        {
+            foreach (string name in s_buttonAttributes)
+            {
+                if (filterColumn.HasAttribute(name)) return true;
+            }
+            return false;
+        }
+
+        // Takes the filter off a filterColumn: the element is removed, unless it says how the button shows; then its criteria are
+        void ClearFilterColumn(XmlElement filterColumn)
+        {
+            if (!HasButtonAttribute(filterColumn))
+            {
+                Node.RemoveChild(filterColumn);
+                _changed = true;
+                return;
+            }
+            if (!HasCriteria(filterColumn)) return; // only the button: nothing was filtered
+            for (int i = filterColumn.ChildNodes.Count - 1; i >= 0; i--)
+            {
+                XmlNode child = filterColumn.ChildNodes[i];
+                if (child.NodeType == XmlNodeType.Element && child.LocalName != "extLst") filterColumn.RemoveChild(child);
+            }
+            if (!filterColumn.HasChildNodes) filterColumn.IsEmpty = true; // written as <filterColumn ... />, as Excel has it
+            _changed = true;
         }
 
         /// <summary>
@@ -233,7 +270,10 @@ namespace OfficeOpenXml
                 Owner.InsertAfter(sortState, Node);
             }
             // the rows moved, so the hidden rows are no longer the right ones
-            if (Node.SelectSingleNode("d:filterColumn", Ns) != null) _changed = true;
+            foreach (XmlNode fc in Node.SelectNodes("d:filterColumn", Ns))
+            {
+                if (HasCriteria((XmlElement)fc)) { _changed = true; break; } // issue #77: not for a column that only hides its button
+            }
         }
 
         /// <summary>
@@ -259,6 +299,7 @@ namespace OfficeOpenXml
             foreach (XmlNode n in Node.SelectNodes("d:filterColumn", Ns))
             {
                 var fc = (XmlElement)n;
+                if (!HasCriteria(fc)) continue; // issue #77: there for its button only, it filters nothing
                 int colId;
                 if (!int.TryParse(fc.GetAttribute("colId"), NumberStyles.Integer, CultureInfo.InvariantCulture, out colId) || colId < 0 || a._fromCol + colId > a._toCol)
                 {
@@ -323,11 +364,19 @@ namespace OfficeOpenXml
         XmlElement NewFilterColumn(int column, string childName)
         {
             XmlElement node = Node;
-            XmlNode old = node.SelectSingleNode("d:filterColumn[@colId='" + column.ToString(CultureInfo.InvariantCulture) + "']", Ns);
+            XmlElement old = node.SelectSingleNode("d:filterColumn[@colId='" + column.ToString(CultureInfo.InvariantCulture) + "']", Ns) as XmlElement;
             if (old != null) node.RemoveChild(old);
 
             XmlElement fc = node.OwnerDocument.CreateElement("filterColumn", ExcelPackage.schemaMain);
             fc.SetAttribute("colId", column.ToString(CultureInfo.InvariantCulture));
+            if (old != null)
+            {
+                // issue #77: a hidden button stays hidden
+                foreach (string name in s_buttonAttributes)
+                {
+                    if (old.HasAttribute(name)) fc.SetAttribute(name, old.GetAttribute(name));
+                }
+            }
             XmlElement child = node.OwnerDocument.CreateElement(childName, ExcelPackage.schemaMain);
             fc.AppendChild(child);
 
