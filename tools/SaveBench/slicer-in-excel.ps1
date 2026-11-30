@@ -34,6 +34,7 @@ try {
         }
         try {
             $lo = $cache.ListObject
+            if ($null -eq $lo) { continue } # a slicer of a pivot table has no table
             "    table {0}: {1} of {2} rows visible, autofilter {3}, filter buttons {4}" -f $lo.Name, (Get-VisibleRows $lo), $lo.DataBodyRange.Rows.Count, $lo.ShowAutoFilter, $lo.ShowAutoFilterDropDown
             if ($DeselectFirst -and $cache.SlicerItems.Count -gt 1 -and $selected.Count -eq $cache.SlicerItems.Count) {
                 $firstItem = $cache.SlicerItems.Item(1)
