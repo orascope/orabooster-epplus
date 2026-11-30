@@ -36,7 +36,8 @@ Full list with file names: [CHANGES.md](CHANGES.md). Every change is also marked
 
 | Version | Change |
 |---|---|
-| 4.5.3.8-ora.8 (not released yet) | A filter column that only hides its button (`hiddenButton`, a table whose filter buttons are switched off in Excel) is not taken for a filter and keeps its button hidden (#77) |
+| 4.5.3.8-ora.8 (not released yet) | A slicer of a table without filter buttons has its items in Excel: `AddTableSlicer` gives the table an autofilter with hidden buttons. `table.ShowFilter` is whether the buttons show; `table.AutoFilter` is there also when they are hidden (#76) |
+| | A filter column that only hides its button (`hiddenButton`, a table whose filter buttons are switched off in Excel) is not taken for a filter and keeps its button hidden (#77) |
 | 4.5.3.8-ora.7 | The colour of a series of a chart of Excel 2016: `chart.Series[0].Color = Color.SeaGreen;`, and the line of a Pareto chart: `LineColor` (#73) |
 | 4.5.3.8-ora.6 | The fill colour of the markers of line and radar series: `((ExcelLineChartSerie)serie).MarkerColor = Color.SeaGreen;` (#70) |
 | 4.5.3.8-ora.5 | The export of a range: `range.ToDataTable()`, `range.ToText(format)` and `range.SaveToText(file)` (CSV, the reverse of `LoadFromText`), `range.ToJson()`, `range.ToHtml()` (#32) |
@@ -117,7 +118,7 @@ Tools:
 - `tools/SaveBench/compare-xlsx.ps1 -A a.xlsx -B b.xlsx`: compares two workbooks part by part (entry names and uncompressed bytes).
 - `tools/SaveBench/open-in-excel.ps1 -Dir <folder>`: opens every workbook of a folder in a hidden Excel and reports the ones that need a repair (for the folder of `SaveBench issues`).
 - `tools/SaveBench/pivot-in-excel.ps1 -Path <xlsx>`: prints every pivot table as Excel shows it after the refresh on load (calculated fields, data fields, filters, the cells of the table), for the pivot samples (`issue54_pivot_calculated.xlsx`).
-- `tools/SaveBench/slicer-in-excel.ps1 -Path <xlsx>`: prints the slicer caches and slicers as Excel reads them (source, selection, caption, style, columns, place) and how many rows of the table are shown, for `issue48_slicers.xlsx` and `issue65_pivot_slicers.xlsx`.
+- `tools/SaveBench/slicer-in-excel.ps1 -Path <xlsx>`: prints the slicer caches and slicers as Excel reads them (source, selection, caption, style, columns, place) and how many rows of the table are shown, whether the table has an autofilter and shows its filter buttons, and with `-DeselectFirst` the rows that are left when an item is deselected, for `issue48_slicers.xlsx`, `issue65_pivot_slicers.xlsx` and `issue76_slicer_no_filter_buttons.xlsx`.
 - `tools/SaveBench/cf-in-excel.ps1 -Path <xlsx> [-Cells "Sheet!A1,..."]`: prints the conditional formats of every sheet as Excel reads them (with the options of a data bar) and what Excel shows in some cells, for `issue46_databars.xlsx`.
 - `tools/SaveBench/tablestyle-in-excel.ps1 -Path <xlsx>`: prints the table style of the first table and what Excel shows in its cells (fill, font colour, bold, italic), for the `issue38_*` samples.
 - `SaveBench autofit [rows] [cols] [runs]` times `AutoFitColumns`; `SaveBench autofitrandom <path> <seed>` writes a workbook of random cells to compare two builds with `compare-xlsx.ps1`; `SaveBench autofitsample <path>` and `tools/SaveBench/autofit-in-excel.ps1 -Path <xlsx>` compare the widths with Excel's own autofit.

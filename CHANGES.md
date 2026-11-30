@@ -2,6 +2,23 @@
 
 ## 4.5.3.8-ora.8 (not released yet)
 
+- **#76** A slicer of a table without an autofilter had no items in Excel. `Drawings.AddTableSlicer(column)` now gives such a table an autofilter with the button of every column hidden, so the table looks as before and the slicer has its items and filters the table. Found through OraBooster (its PR 748), which turned the filter buttons on as a workaround.
+  - **What Excel does** (read from files Excel 16, build 20625, made): a slicer of a table works through the autofilter of the table. For a table with `ListObject.ShowAutoFilter = False` (no `autoFilter` element) a slicer that Excel itself adds has 0 items too. For a table whose filter buttons are switched off (`ShowAutoFilterDropDown = False`) Excel keeps the element and writes `<filterColumn colId="n" hiddenButton="1"/>` for every column, and its slicer has its items. The library writes that.
+  - `EPPlus/Table/ExcelTable.cs` (`AddAutoFilterForSlicer`, `HideFilterButtons`, `ShowFilterButtons`, `FilterButtonsHidden`, `HasAutoFilter`, `HasSlicer`, `ShowFilter`, `AutoFilter`), `EPPlus/Drawing/ExcelTableSlicer.cs` (the constructor, `Select`, `ClearSelection`).
+  - `ExcelTable.ShowFilter` is whether the filter buttons show. It is false for a table whose autofilter has every button hidden; `ExcelTable.AutoFilter` is there whenever the table has an autofilter, also with hidden buttons.
+    - `ShowFilter = false` on a table with a slicer hides the buttons and keeps the autofilter (removing it would empty the slicer). Without a slicer it removes the autofilter, as before.
+    - `ShowFilter = true` shows the buttons: `hiddenButton` is taken off every column, and a filter set on a column stays.
+  - `ExcelTableSlicer.Select` threw a `NullReferenceException` for a table without an autofilter. It works now. For a table without a header row, which can not have an autofilter, it throws an `InvalidOperationException` that says so, and `ClearSelection` does nothing.
+  - A table that has an autofilter when the slicer is added is not changed. A slicer of a loaded workbook is not changed either: a workbook made by ora.5 to ora.7 with such a slicer gets the autofilter when `ShowFilter = false` is set on its table again, or when another slicer is added to it.
+  - **What a caller of ora.7 can see differently:**
+    - A table without an autofilter has one, with hidden buttons, after `AddTableSlicer`.
+    - For a table of a loaded workbook whose filter buttons are switched off in Excel, `ShowFilter` is false (it was true), and `ShowFilter = true` shows the buttons (it changed nothing).
+    - `ShowFilter = false` keeps the autofilter of a table with a slicer.
+    - The samples of `SaveBench` (`charts`, `variety`, `keep`, `autofitrandom` and the issue samples that were there before, 31 workbooks without the two encrypted ones) are part by part the same as with the ora.7 code.
+  - Checked in Excel 16: the new sample `issue76_slicer_no_filter_buttons.xlsx` of `SaveBench issues` opens without a repair, and `tools/SaveBench/slicer-in-excel.ps1 -DeselectFirst` prints, for the table without filter buttons, 4 and 3 items in its two slicer caches, `autofilter True, filter buttons False`, 2 of 8 rows visible for the selection East, and 1 of 8 after an item of the other slicer is deselected. The same sample written by the ora.7 code (without the `Select`, which threw): 0 items in both caches, `autofilter False`. `issue48_slicers.xlsx` reads as before.
+  - `tools/SaveBench/slicer-in-excel.ps1` prints whether the table has an autofilter and shows its filter buttons, has the switch `-DeselectFirst`, and closes only the Excel it started: it takes the process id from the window handle of that Excel (it closed every Excel process started after it).
+  - Not checked in Excel: a slicer of a table without a header row.
+  - Tests: 1 new (`Table_slicer_of_a_table_without_filter_buttons_adds_an_autofilter_with_hidden_buttons`). Whole suite: 1,242 passed, 0 failed, 214 skipped.
 - **#77** A filter column that only hides its button is no longer taken for a filter. Excel writes `<filterColumn colId="0" hiddenButton="1"/>` for a column whose filter button is hidden and that filters nothing; a table whose filter buttons are switched off in Excel (Table Design > Filter Button) has one for every column. Found on the way to #76.
   - `EPPlus/ExcelAutoFilter.cs` (`HasCriteria`, `ClearFilterColumn`, `NewFilterColumn`, `IsFiltered`, `Apply`, `Sort`).
   - `IsFiltered(column)` was true for such a column. It is false now: a column is filtered when its `filterColumn` has a criteria element.

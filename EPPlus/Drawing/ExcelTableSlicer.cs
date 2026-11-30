@@ -17,6 +17,11 @@
  *    worksheet and listed in its extLst (x14:slicerList);
  *  - a drawing: an AlternateContent with the slicer graphic frame for Excel 2013 and later and a text box for older versions.
  * What the slicer shows as selected is the filter of the column in the autofilter of the table.
+ *
+ * Issue #76: the slicer works through that autofilter. For a table without an autoFilter element Excel builds no items for the
+ * slicer (also for a slicer Excel itself adds to such a table), so a table without one gets it when a slicer is added, with the
+ * button of every column hidden (filterColumn hiddenButton="1"): what Excel writes for a table whose filter buttons are
+ * switched off, where its own slicers work. See ExcelTable.AddAutoFilterForSlicer.
  *******************************************************************************/
 using System;
 using System.Collections.Generic;
@@ -63,6 +68,9 @@ namespace OfficeOpenXml.Drawing
         {
             ExcelWorksheet ws = drawings.Worksheet;
             ExcelWorkbook wb = ws.Workbook;
+            // issue #76: the slicer works through the autofilter of the table. A table without one gets it with its buttons
+            // hidden; without it Excel shows no items in the slicer.
+            column._tbl.AddAutoFilterForSlicer();
             string slicerName = UniqueSlicerName(wb, column.Name);
             _cache = SlicerCache.Create(wb, column, UniqueCacheName(wb, column.Name));
             _slicerPart = SlicerPart.GetOrCreate(ws, false);
@@ -262,19 +270,24 @@ namespace OfficeOpenXml.Drawing
         /// <summary>
         /// Selects these items and no other: the table shows the rows whose cell in the column has one of the texts, as the
         /// cell shows it (see <see cref="ExcelAutoFilter.ShowValues(int, string[])"/>; an empty text stands for the empty cells).
-        /// The table must show its filter buttons (<see cref="ExcelTable.ShowFilter"/>).
+        /// The filter is set in the autofilter of the table, which the table has since the slicer was added (with its buttons
+        /// hidden when the table showed none). A table without a header row has no autofilter: the slicer selects nothing.
         /// </summary>
+        /// <exception cref="InvalidOperationException">The table has no autofilter (it has no header row, or the autofilter was removed)</exception>
         public void Select(params string[] items)
         {
             ExcelTable table = RequireTable();
-            table.AutoFilter.ShowValues(TableColumn.Position, items);
+            ExcelAutoFilter filter = table.AutoFilter;
+            if (filter == null) throw new InvalidOperationException("The table of the slicer has no autofilter (a table without a header row can not have one), so nothing can be selected");
+            filter.ShowValues(TableColumn.Position, items);
         }
 
         /// <summary>Selects every item: the filter of the table column is taken off.</summary>
         public void ClearSelection()
         {
             ExcelTable table = RequireTable();
-            if (table.ShowFilter) table.AutoFilter.Clear(TableColumn.Position);
+            ExcelAutoFilter filter = table.AutoFilter;
+            if (filter != null) filter.Clear(TableColumn.Position);
         }
 
         ExcelTable RequireTable()
