@@ -25,7 +25,7 @@ EPPlus 5 and later (https://github.com/EPPlusSoftware/EPPlus) are under the Poly
 The assembly is `OraBooster.EPPlus.dll`; the namespace is `OfficeOpenXml` as in EPPlus 4.5 and EPPlusFree, so code written for EPPlusFree 4.5.3.8 compiles unchanged.
 
 ```xml
-<PackageReference Include="OraBooster.EPPlus" Version="4.5.3.8-ora.7" />
+<PackageReference Include="OraBooster.EPPlus" Version="4.5.3.8-ora.8" />
 ```
 
 The package is not on nuget.org. Build it (below) or take the `.nupkg` from the [releases](https://github.com/orascope/orabooster-epplus/releases), and add the folder as a package source.
@@ -36,7 +36,7 @@ Full list with file names: [CHANGES.md](CHANGES.md). Every change is also marked
 
 | Version | Change |
 |---|---|
-| 4.5.3.8-ora.8 (not released yet) | A slicer of a table without filter buttons has its items in Excel: `AddTableSlicer` gives the table an autofilter with hidden buttons. `table.ShowFilter` is whether the buttons show; `table.AutoFilter` is there also when they are hidden (#76) |
+| 4.5.3.8-ora.8 | A slicer of a table without filter buttons has its items in Excel: `AddTableSlicer` gives the table an autofilter with hidden buttons. `table.ShowFilter` is whether the buttons show; `table.AutoFilter` is there also when they are hidden (#76) |
 | | A filter column that only hides its button (`hiddenButton`, a table whose filter buttons are switched off in Excel) is not taken for a filter and keeps its button hidden (#77) |
 | 4.5.3.8-ora.7 | The colour of a series of a chart of Excel 2016: `chart.Series[0].Color = Color.SeaGreen;`, and the line of a Pareto chart: `LineColor` (#73) |
 | 4.5.3.8-ora.6 | The fill colour of the markers of line and radar series: `((ExcelLineChartSerie)serie).MarkerColor = Color.SeaGreen;` (#70) |
@@ -81,6 +81,7 @@ ora.4 saves a workbook exactly as ora.3, except for a chart series added with `"
 ora.5 saves a workbook that uses none of its new features and none of its fixed cases exactly as ora.4.
 ora.6 saves a workbook exactly as ora.5, except for the marker colours a caller sets with its new property.
 ora.7 saves a workbook exactly as ora.6, except for the series colours a caller sets on a chart of Excel 2016.
+ora.8 saves a workbook exactly as ora.7, except for a table without filter buttons that gets a slicer (it gets an autofilter with hidden buttons) and for filters set on or taken off a column whose filter button is hidden.
 
 **Speed.** `tools/SaveBench`, 50,000 rows x 15 columns set cell by cell, a table and AutoFit on 1,000 rows, the same PC:
 
@@ -110,7 +111,7 @@ Tests (EPPlusTest, MSTest, `net10.0-windows`):
 dotnet test EPPlusTest/EPPlusTest.Core.csproj -c Release
 ```
 
-1,237 passed, 0 failed, 214 skipped (the skipped ones are marked `[Ignore]` in EPPlus 4.5; most need files that are not in the repository). `OraBoosterIssuesTests` covers the fixes and the new features in this fork. Some old tests still write files to `C:\temp`.
+1,242 passed, 0 failed, 214 skipped (the skipped ones are marked `[Ignore]` in EPPlus 4.5; most need files that are not in the repository). `OraBoosterIssuesTests` covers the fixes and the new features in this fork. Some old tests still write files to `C:\temp`.
 Until ora.2 ten tests failed and one stopped the test host and was left out of the run; see #23 in [CHANGES.md](CHANGES.md).
 
 Tools:

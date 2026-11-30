@@ -1,6 +1,8 @@
 # Changes in orabooster-epplus
 
-## 4.5.3.8-ora.8 (not released yet)
+## 4.5.3.8-ora.8 (2026-11-30, OraScope Co.,Ltd.)
+
+Two fixes around the autofilter of a table, found through OraBooster: a slicer of a table without filter buttons had no items in Excel (#76), and a filter column that only hides its button was taken for a filter (#77). No addition. The public API: the 5,762 members of ora.7 are all there and none is new (types, methods and fields, read from the metadata of both packages); the dependencies of the package are the same. `ExcelTable.ShowFilter` and `ExcelTable.AutoFilter` mean something else for a table whose filter buttons are hidden; the entries below say what a caller of ora.7 can see differently. A workbook that has no slicer on a table without filter buttons and no filter column with `hiddenButton` is saved exactly as by ora.7 (the samples of `tools/SaveBench` were compared part by part with the code of the ora.7 tag). The scripts of `tools/SaveBench` that open Excel close only their own Excel now (#80; not in the package).
 
 - **#76** A slicer of a table without an autofilter had no items in Excel. `Drawings.AddTableSlicer(column)` now gives such a table an autofilter with the button of every column hidden, so the table looks as before and the slicer has its items and filters the table. Found through OraBooster (its PR 748), which turned the filter buttons on as a workaround.
   - **What Excel does** (read from files Excel 16, build 20625, made): a slicer of a table works through the autofilter of the table. For a table with `ListObject.ShowAutoFilter = False` (no `autoFilter` element) a slicer that Excel itself adds has 0 items too. For a table whose filter buttons are switched off (`ShowAutoFilterDropDown = False`) Excel keeps the element and writes `<filterColumn colId="n" hiddenButton="1"/>` for every column, and its slicer has its items. The library writes that.
