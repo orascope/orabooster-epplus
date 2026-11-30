@@ -71,6 +71,14 @@ namespace OfficeOpenXml.Drawing.Chart
         /// Color.Empty (the default) leaves it to the colour part of the chart. Other chart types do not use it.
         /// </summary>
         public System.Drawing.Color LineColor { get; set; }
+
+        /// <summary>
+        /// The outline of the shapes of the series (orabooster-epplus: issue #83). In a box and whisker chart it is also the
+        /// whiskers, the median line and the marker of the mean: with a fill only they keep the automatic colour of the series,
+        /// and the same colour as the fill gives the look Excel gives a series by default.
+        /// Color.Empty (the default) leaves the outline to the style of the chart.
+        /// </summary>
+        public System.Drawing.Color BorderColor { get; set; }
     }
 
     /// <summary>
@@ -292,7 +300,14 @@ namespace OfficeOpenXml.Drawing.Chart
                 sb.Append("<cx:series layoutId=\"" + LayoutId + "\">");
                 AppendName(sb, s);
                 // orabooster-epplus: issue #73. CT_Series of [MS-ODRAWXML]: tx, spPr, valueColors, valueColorPositions, dataPt, dataLabels, dataId ...
-                if (!s.Color.IsEmpty) sb.Append("<cx:spPr><a:solidFill><a:srgbClr val=\"" + Rgb(s.Color) + "\" /></a:solidFill></cx:spPr>");
+                // issue #83: the outline is a:ln in the same cx:spPr, after the fill (CT_ShapeProperties: the fill, then ln)
+                if (!s.Color.IsEmpty || !s.BorderColor.IsEmpty)
+                {
+                    sb.Append("<cx:spPr>");
+                    if (!s.Color.IsEmpty) sb.Append("<a:solidFill><a:srgbClr val=\"" + Rgb(s.Color) + "\" /></a:solidFill>");
+                    if (!s.BorderColor.IsEmpty) sb.Append("<a:ln><a:solidFill><a:srgbClr val=\"" + Rgb(s.BorderColor) + "\" /></a:solidFill></a:ln>");
+                    sb.Append("</cx:spPr>");
+                }
                 if (DataLabels) AppendDataLabels(sb);
                 sb.Append("<cx:dataId val=\"" + id + "\" />");
                 AppendLayout(sb, s);
