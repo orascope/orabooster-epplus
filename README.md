@@ -25,7 +25,7 @@ EPPlus 5 and later (https://github.com/EPPlusSoftware/EPPlus) are under the Poly
 The assembly is `OraBooster.EPPlus.dll`; the namespace is `OfficeOpenXml` as in EPPlus 4.5 and EPPlusFree, so code written for EPPlusFree 4.5.3.8 compiles unchanged.
 
 ```xml
-<PackageReference Include="OraBooster.EPPlus" Version="4.5.3.8-ora.8" />
+<PackageReference Include="OraBooster.EPPlus" Version="4.5.3.8-ora.9" />
 ```
 
 The package is not on nuget.org. Build it (below) or take the `.nupkg` from the [releases](https://github.com/orascope/orabooster-epplus/releases), and add the folder as a package source.
@@ -36,7 +36,7 @@ Full list with file names: [CHANGES.md](CHANGES.md). Every change is also marked
 
 | Version | Change |
 |---|---|
-| 4.5.3.8-ora.9 (not released yet) | The outline colour of a series of a chart of Excel 2016: `serie.BorderColor`; in a box and whisker chart it is also the whiskers, the median line and the mean marker, which a fill alone leaves in the automatic colour (#83) |
+| 4.5.3.8-ora.9 | The outline colour of a series of a chart of Excel 2016: `serie.BorderColor`; in a box and whisker chart it is also the whiskers, the median line and the mean marker, which a fill alone leaves in the automatic colour (#83) |
 | 4.5.3.8-ora.8 | A slicer of a table without filter buttons has its items in Excel: `AddTableSlicer` gives the table an autofilter with hidden buttons. `table.ShowFilter` is whether the buttons show; `table.AutoFilter` is there also when they are hidden (#76) |
 | | A filter column that only hides its button (`hiddenButton`, a table whose filter buttons are switched off in Excel) is not taken for a filter and keeps its button hidden (#77) |
 | 4.5.3.8-ora.7 | The colour of a series of a chart of Excel 2016: `chart.Series[0].Color = Color.SeaGreen;`, and the line of a Pareto chart: `LineColor` (#73) |
@@ -83,6 +83,7 @@ ora.5 saves a workbook that uses none of its new features and none of its fixed 
 ora.6 saves a workbook exactly as ora.5, except for the marker colours a caller sets with its new property.
 ora.7 saves a workbook exactly as ora.6, except for the series colours a caller sets on a chart of Excel 2016.
 ora.8 saves a workbook exactly as ora.7, except for a table without filter buttons that gets a slicer (it gets an autofilter with hidden buttons) and for filters set on or taken off a column whose filter button is hidden.
+ora.9 saves a workbook exactly as ora.8, except for the outline colours a caller sets on a chart of Excel 2016.
 
 **Speed.** `tools/SaveBench`, 50,000 rows x 15 columns set cell by cell, a table and AutoFit on 1,000 rows, the same PC:
 

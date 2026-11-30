@@ -1,6 +1,8 @@
 # Changes in orabooster-epplus
 
-## 4.5.3.8-ora.9 (not released yet)
+## 4.5.3.8-ora.9 (2026-11-30, OraScope Co.,Ltd.)
+
+One addition for the charts of Excel 2016, found when the series colours of ora.7 were checked in Excel: the outline colour of a series, which a box and whisker chart needs next to the fill. No other change. The public API: none of the 5,762 members of ora.8 is gone, 2 are new (the getter and the setter of the property); the dependencies of the package are the same. A workbook that does not set the new property is saved exactly as by ora.8 (the samples of `tools/SaveBench` were compared part by part).
 
 - **#83** The outline colour of a series of a chart of Excel 2016: `ExcelChartExSerie.BorderColor`. Found when the series colours of ora.7 (#73) were checked in Excel, which the notes of ora.7 said was not done.
   - **What Excel 16 showed** (the sample of #73 opened through COM, the charts exported as pictures): a series with a fill only (`Color`) has its shapes in that colour, but in a box and whisker chart the border of the box, the whiskers, the median line and the marker of the mean kept the automatic colour of the series index: a green box in blue whiskers. With no colour at all Excel draws the box and these lines in one colour; with a fill and an outline of the same colour it does so in the given colour.
