@@ -1,5 +1,16 @@
 # Changes in orabooster-epplus
 
+## 4.5.3.8-ora.8 (not released yet)
+
+- **#77** A filter column that only hides its button is no longer taken for a filter. Excel writes `<filterColumn colId="0" hiddenButton="1"/>` for a column whose filter button is hidden and that filters nothing; a table whose filter buttons are switched off in Excel (Table Design > Filter Button) has one for every column. Found on the way to #76.
+  - `EPPlus/ExcelAutoFilter.cs` (`HasCriteria`, `ClearFilterColumn`, `NewFilterColumn`, `IsFiltered`, `Apply`, `Sort`).
+  - `IsFiltered(column)` was true for such a column. It is false now: a column is filtered when its `filterColumn` has a criteria element.
+  - `Apply()` (and so the save) took the element for a kind of filter it does not handle and then showed no row again: the rows hidden by a filter stayed hidden after the filter was taken off. It passes over the element now.
+  - `ShowValues` and `ShowWhere` wrote a new `filterColumn` without `hiddenButton`, and `Clear` removed the element: the button of that column showed again in Excel. `hiddenButton` and `showButton` stay with the column now: a filter set on it keeps them, and `Clear` takes the criteria out and leaves the element. A `filterColumn` without these attributes is removed by `Clear`, as before.
+  - `Sort` marks the filter for `Apply` only when a column has criteria; with columns that only hide their button it hides and shows no row, as for an autofilter without filter columns.
+  - **What a caller of ora.7 can see differently:** only for an autofilter of a loaded workbook that has such columns: `IsFiltered` is false for them, a filter set on one keeps its button hidden, and rows show again when the last filter is taken off. A workbook made by the library had no such column.
+  - Tests: 1 new (`AutoFilter_column_that_only_hides_its_button_is_not_a_filter`; it fails on the ora.7 code at `IsFiltered`). Whole suite: 1,241 passed, 0 failed, 214 skipped.
+
 ## 4.5.3.8-ora.7 (2026-11-30, OraScope Co.,Ltd.)
 
 One addition for the charts of Excel 2016, asked for by OraBooster: the colour of a series and of the line of a Pareto chart. No fix. The public API: none of the 5,758 members of ora.6 is gone, 4 are new (the two properties); the dependencies of the package are the same. A workbook that does not set the new properties is saved exactly as by ora.6 (the samples of `tools/SaveBench` were compared part by part with the code of the ora.6 tag).

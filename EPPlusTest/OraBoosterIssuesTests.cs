@@ -4078,6 +4078,83 @@ namespace EPPlusTest
             }
         }
 
+        // #77: a filter column that only hides its button (hiddenButton="1", what Excel writes for every column of a table whose
+        // filter buttons are switched off) is not a filter, and it keeps the attribute when a filter is set on it or taken off
+        [TestMethod]
+        public void AutoFilter_column_that_only_hides_its_button_is_not_a_filter()
+        {
+            using (var p = new ExcelPackage())
+            {
+                var ws = FilterSheet(p);
+                var table = ws.Tables.Add(ws.Cells["A1:E11"], "Table_77");
+                // as Excel writes the table when ListObject.ShowAutoFilterDropDown is false
+                XmlElement af = (XmlElement)table.TableXml.DocumentElement.SelectSingleNode("d:autoFilter", ws.NameSpaceManager);
+                var hidden = new System.Text.StringBuilder();
+                for (int c = 0; c < 5; c++) hidden.Append("<filterColumn colId=\"" + c + "\" hiddenButton=\"1\" xmlns=\"" + ExcelPackage.schemaMain + "\" />");
+                af.InnerXml = hidden.ToString();
+                const string allHidden = "<filterColumn colId=\"0\" hiddenButton=\"1\" /><filterColumn colId=\"1\" hiddenButton=\"1\" /><filterColumn colId=\"2\" hiddenButton=\"1\" />" +
+                                         "<filterColumn colId=\"3\" hiddenButton=\"1\" /><filterColumn colId=\"4\" hiddenButton=\"1\" />";
+
+                ExcelAutoFilter f = table.AutoFilter;
+                for (int c = 0; c < 5; c++) Assert.IsFalse(f.IsFiltered(c), "column " + c + " only hides its button");
+
+                // a sort alone hides and shows nothing: a row hidden by hand stays hidden
+                ws.Row(4).Hidden = true;
+                f.Sort(1, true);
+                using (var r = Reload(p)) Assert.AreEqual("4", HiddenRows(r.Workbook.Worksheets["S"]));
+                ws.Row(4).Hidden = false;
+                f.Sort(1); // back in the order of the sheet
+
+                // filters on two of the columns: their buttons stay hidden
+                f.ShowValues(0, "alpha", "zeta");
+                f.ShowWhere(4, eFilterOperator.NotEqual, "g0");
+                Assert.IsTrue(f.IsFiltered(0)); Assert.IsFalse(f.IsFiltered(1)); Assert.IsTrue(f.IsFiltered(4));
+                XmlElement saved = (XmlElement)SavedSheet(p, "xl/tables/table1.xml").FirstChild;
+                Assert.AreEqual("autoFilter", saved.LocalName);
+                Assert.AreEqual(
+                    "<filterColumn colId=\"0\" hiddenButton=\"1\"><filters><filter val=\"alpha\" /><filter val=\"zeta\" /></filters></filterColumn>" +
+                    "<filterColumn colId=\"1\" hiddenButton=\"1\" /><filterColumn colId=\"2\" hiddenButton=\"1\" /><filterColumn colId=\"3\" hiddenButton=\"1\" />" +
+                    "<filterColumn colId=\"4\" hiddenButton=\"1\"><customFilters><customFilter operator=\"notEqual\" val=\"g0\" /></customFilters></filterColumn>",
+                    InnerOf(saved));
+                Assert.AreEqual("3,4,6,7,9,10", HiddenRows(ws));
+
+                // one filter off: the element stays for its button, the rows of the other filter stay hidden
+                f.Clear(4);
+                Assert.IsFalse(f.IsFiltered(4));
+                saved = (XmlElement)SavedSheet(p, "xl/tables/table1.xml").FirstChild;
+                Assert.AreEqual(
+                    "<filterColumn colId=\"0\" hiddenButton=\"1\"><filters><filter val=\"alpha\" /><filter val=\"zeta\" /></filters></filterColumn>" +
+                    "<filterColumn colId=\"1\" hiddenButton=\"1\" /><filterColumn colId=\"2\" hiddenButton=\"1\" /><filterColumn colId=\"3\" hiddenButton=\"1\" />" +
+                    "<filterColumn colId=\"4\" hiddenButton=\"1\" />",
+                    InnerOf(saved));
+                Assert.AreEqual("3,4,6,7,9,10", HiddenRows(ws));
+
+                // the last filter off, after a load: every row shows again (the columns that only hide their button stopped that)
+                using (var r = Reload(p))
+                {
+                    var rs = r.Workbook.Worksheets["S"];
+                    Assert.AreEqual("3,4,6,7,9,10", HiddenRows(rs));
+                    rs.Tables[0].AutoFilter.Clear(0);
+                    Assert.AreEqual(allHidden, InnerOf((XmlElement)SavedSheet(r, "xl/tables/table1.xml").FirstChild));
+                    Assert.AreEqual("", HiddenRows(rs));
+
+                    // every filter off at once
+                    rs.Tables[0].AutoFilter.ShowValues(0, "beta");
+                    rs.Tables[0].AutoFilter.ShowWhere(3, eFilterOperator.Equal, "note 1");
+                    rs.Tables[0].AutoFilter.Clear();
+                    Assert.AreEqual(allHidden, InnerOf((XmlElement)SavedSheet(r, "xl/tables/table1.xml").FirstChild));
+                    Assert.AreEqual("", HiddenRows(rs));
+                }
+
+                // a column without the attribute is as before: the element goes with the filter
+                var plain = FilterSheet(p, "Plain");
+                var other = plain.Tables.Add(plain.Cells["A1:E11"], "Table_77_plain");
+                other.AutoFilter.ShowValues(0, "alpha");
+                other.AutoFilter.Clear(0);
+                Assert.AreEqual("", InnerOf((XmlElement)SavedSheet(p, "xl/tables/table2.xml").FirstChild));
+            }
+        }
+
         // #17: a filter that is not made here is left to Excel; nothing changes on a sheet where the filters were not touched
         [TestMethod]
         public void AutoFilter_leaves_other_filters_and_untouched_sheets_alone()
