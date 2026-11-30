@@ -31,6 +31,7 @@
  *******************************************************************************/
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using System.Xml;
 using System.Text.RegularExpressions;
@@ -417,13 +418,17 @@ namespace OfficeOpenXml.Table
             }
         }
         /// <summary>
-        /// If the header row has an autofilter
+        /// If the header row shows its filter buttons.
+        /// orabooster-epplus (issue #76): a table can have an autofilter whose buttons are all hidden; Excel writes that for a
+        /// table whose filter buttons are switched off, and a slicer of the table needs it. Then this is false, and
+        /// <see cref="AutoFilter"/> is still there. Setting false removes the autofilter, but for a table with a slicer it hides
+        /// the buttons and keeps the autofilter (without one Excel shows no items in the slicer). Setting true shows the buttons.
         /// </summary>
-        public bool ShowFilter 
-        { 
+        public bool ShowFilter
+        {
             get
             {
-                return ShowHeader && AutoFilterAddress != null;
+                return HasAutoFilter && !FilterButtonsHidden;
             }
             set
             {
@@ -432,8 +437,14 @@ namespace OfficeOpenXml.Table
                     if (value)
                     {
                         WriteAutoFilter(ShowTotal);
+                        ShowFilterButtons();
                     }
-                    else 
+                    else if (HasSlicer)
+                    {
+                        WriteAutoFilter(ShowTotal);
+                        HideFilterButtons();
+                    }
+                    else
                     {
                         DeleteAllNode(AUTOFILTER_PATH);
                     }
@@ -444,16 +455,128 @@ namespace OfficeOpenXml.Table
                 }
             }
         }
+        #region orabooster-epplus (issue #76): an autofilter with hidden buttons
+        // What Excel writes for a table whose filter buttons are switched off (ListObject.ShowAutoFilterDropDown = False):
+        //   <autoFilter ref="A1:C5"><filterColumn colId="0" hiddenButton="1"/><filterColumn colId="1" hiddenButton="1"/>...</autoFilter>
+        // A slicer of a table works through the autofilter of the table: without the autoFilter element Excel builds no items
+        // for it (a slicer Excel itself adds to a table without one has none either).
+        internal bool HasAutoFilter
+        {
+            get { return ShowHeader && AutoFilterAddress != null; }
+        }
+
+        XmlElement AutoFilterElement
+        {
+            get { return TopNode.SelectSingleNode("d:autoFilter", NameSpaceManager) as XmlElement; }
+        }
+
+        static bool IsTrue(string value)
+        {
+            return value == "1" || value == "true";
+        }
+
+        // True when the autofilter has a filterColumn with hiddenButton for every column of the table
+        bool FilterButtonsHidden
+        {
+            get
+            {
+                XmlElement af = AutoFilterElement;
+                if (af == null || Columns.Count == 0) return false;
+                var hidden = new HashSet<string>();
+                foreach (XmlNode n in af.ChildNodes)
+                {
+                    var fc = n as XmlElement;
+                    if (fc != null && fc.LocalName == "filterColumn" && IsTrue(fc.GetAttribute("hiddenButton"))) hidden.Add(fc.GetAttribute("colId"));
+                }
+                for (int i = 0; i < Columns.Count; i++)
+                {
+                    if (!hidden.Contains(i.ToString(CultureInfo.InvariantCulture))) return false;
+                }
+                return true;
+            }
+        }
+
+        // Every column gets hiddenButton; a filter that is set on a column stays
+        void HideFilterButtons()
+        {
+            XmlElement af = AutoFilterElement;
+            if (af == null) return;
+            for (int i = 0; i < Columns.Count; i++)
+            {
+                string colId = i.ToString(CultureInfo.InvariantCulture);
+                XmlElement fc = null;
+                XmlNode before = null; // the filter columns are in the order of their columns, before an extension list
+                foreach (XmlNode n in af.ChildNodes)
+                {
+                    var e = n as XmlElement;
+                    if (e == null) continue;
+                    if (e.LocalName != "filterColumn") { before = e; break; }
+                    if (e.GetAttribute("colId") == colId) { fc = e; break; }
+                    int id;
+                    if (int.TryParse(e.GetAttribute("colId"), NumberStyles.Integer, CultureInfo.InvariantCulture, out id) && id > i) { before = e; break; }
+                }
+                if (fc == null)
+                {
+                    fc = af.OwnerDocument.CreateElement("filterColumn", ExcelPackage.schemaMain);
+                    fc.SetAttribute("colId", colId);
+                    if (before == null) af.AppendChild(fc);
+                    else af.InsertBefore(fc, before);
+                }
+                fc.SetAttribute("hiddenButton", "1");
+            }
+        }
+
+        // hiddenButton is taken off every column; a filterColumn that was there for it only goes
+        void ShowFilterButtons()
+        {
+            XmlElement af = AutoFilterElement;
+            if (af == null) return;
+            for (int i = af.ChildNodes.Count - 1; i >= 0; i--)
+            {
+                var fc = af.ChildNodes[i] as XmlElement;
+                if (fc == null || fc.LocalName != "filterColumn" || !fc.HasAttribute("hiddenButton")) continue;
+                fc.RemoveAttribute("hiddenButton");
+                if (fc.Attributes.Count == 1 && fc.HasAttribute("colId") && !fc.HasChildNodes) af.RemoveChild(fc);
+            }
+        }
+
+        // True when a slicer of the workbook is a slicer of this table
+        bool HasSlicer
+        {
+            get
+            {
+                foreach (OfficeOpenXml.Drawing.ExcelTableSlicer.SlicerCache cache in OfficeOpenXml.Drawing.ExcelTableSlicer.SlicerCache.All(WorkSheet.Workbook))
+                {
+                    if (cache.TableId == Id) return true;
+                }
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// A slicer is added to the table: a table without an autofilter gets one with the button of every column hidden, so
+        /// that it looks as before and the slicer has its items in Excel. A table with an autofilter is left as it is. A table
+        /// without a header row can not have an autofilter.
+        /// </summary>
+        internal void AddAutoFilterForSlicer()
+        {
+            if (!ShowHeader || AutoFilterAddress != null) return;
+            WriteAutoFilter(ShowTotal);
+            HideFilterButtons();
+        }
+        #endregion
         // orabooster-epplus: issue #17
         private ExcelAutoFilter _autoFilter;
         /// <summary>
-        /// The filters and the sort of the filter buttons of the table. Null when the table has no filter buttons (ShowFilter).
+        /// The filters and the sort of the autofilter of the table. Null when the table has no autofilter. A table whose filter
+        /// buttons are hidden (<see cref="ShowFilter"/> false, but with a slicer, or as Excel writes a table whose filter
+        /// buttons are switched off) has one.
         /// </summary>
         public ExcelAutoFilter AutoFilter
         {
             get
             {
-                if (!ShowFilter) return null;
+                if (!HasAutoFilter) return null;
                 if (_autoFilter == null) _autoFilter = new ExcelAutoFilter(WorkSheet, this);
                 return _autoFilter;
             }

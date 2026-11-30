@@ -291,6 +291,34 @@ static class Issues
             }
         }
 
+        // #76: a slicer of a table without filter buttons. issue76_slicer_no_filter_buttons.xlsx: on Hidden the table NoButtons
+        // (A1:C9, ShowFilter false) with a slicer of Region at E1, East selected, and a slicer of Product at I1; on Shown the
+        // table WithButtons with a slicer of Region, nothing selected. slicer-in-excel.ps1 prints what Excel reads: 4 items in
+        // each Region cache and 3 in the Product cache (before the fix: 0 on Hidden), the table NoButtons with its autofilter
+        // and without filter buttons, 2 of 8 rows visible.
+        {
+            using (var p = new ExcelPackage())
+            {
+                string[] regions = { "North", "South", "East", "West" };
+                foreach (string name in new[] { "Hidden", "Shown" })
+                {
+                    var ws = p.Workbook.Worksheets.Add(name);
+                    ws.Cells["A1"].Value = "Region"; ws.Cells["B1"].Value = "Product"; ws.Cells["C1"].Value = "Sales";
+                    for (int r = 2; r <= 9; r++) { ws.Cells[r, 1].Value = regions[(r - 2) % 4]; ws.Cells[r, 2].Value = "P" + (r % 3); ws.Cells[r, 3].Value = r * 10; }
+                    var table = ws.Tables.Add(ws.Cells["A1:C9"], name == "Hidden" ? "NoButtons" : "WithButtons");
+                    if (name == "Hidden") table.ShowFilter = false;
+                    var region = ws.Drawings.AddTableSlicer(table.Columns["Region"]);
+                    region.SetPosition(0, 0, 4, 0);
+                    if (name == "Hidden")
+                    {
+                        region.Select("East");
+                        ws.Drawings.AddTableSlicer(table.Columns["Product"]).SetPosition(0, 0, 8, 0);
+                    }
+                }
+                p.SaveAs(new FileInfo(Path.Combine(a_dir, "issue76_slicer_no_filter_buttons.xlsx")));
+            }
+        }
+
         // #54 (B2 of #8, part 1): a pivot table with calculated fields. issue54_pivot_calculated.xlsx: Data!A1:D9 (Region, Product,
         // Sales, Qty), a pivot table on Pivot!A3 with Region in the rows and three data fields: Sum of Sales, Sum of Double
         // (Double = Sales*2) and Sum of Per unit (Per unit = Sales/Qty, which is 10 for every row). pivot-in-excel.ps1 prints

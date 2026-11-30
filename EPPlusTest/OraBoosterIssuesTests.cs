@@ -1766,6 +1766,116 @@ namespace EPPlusTest
             Assert.IsNull(Part(bytes, "xl/_rels/workbook.xml.rels", out ns).SelectSingleNode("rel:Relationship[@Type='http://schemas.microsoft.com/office/2007/relationships/slicerCache']", ns));
         }
 
+        // #76: a slicer of a table without an autofilter had no items in Excel. The table gets an autofilter with the button of
+        // every column hidden (what Excel writes for a table whose filter buttons are switched off), and keeps it while it has a slicer
+        [TestMethod]
+        public void Table_slicer_of_a_table_without_filter_buttons_adds_an_autofilter_with_hidden_buttons()
+        {
+            const string hidden = "<filterColumn colId=\"0\" hiddenButton=\"1\" /><filterColumn colId=\"1\" hiddenButton=\"1\" /><filterColumn colId=\"2\" hiddenButton=\"1\" />";
+            Func<ExcelPackage, XmlElement> first = p => (XmlElement)SavedSheet(p, "xl/tables/table1.xml").FirstChild;
+            using (var p = SalesPackage())
+            {
+                var ws = p.Workbook.Worksheets["Data"];
+                var table = ws.Tables[0];
+                table.ShowFilter = false;
+                Assert.IsNull(table.AutoFilter);
+                Assert.AreEqual("tableColumns", first(p).LocalName, "no autofilter before the slicer");
+
+                var slicer = ws.Drawings.AddTableSlicer(table.Columns["Region"]);
+                Assert.IsFalse(table.ShowFilter, "the buttons stay hidden");
+                Assert.IsNotNull(table.AutoFilter);
+                XmlElement af = first(p);
+                Assert.AreEqual("autoFilter", af.LocalName);
+                Assert.AreEqual("A1:C9", af.GetAttribute("ref"));
+                Assert.AreEqual(hidden, InnerOf(af));
+
+                // the selection of the slicer is the filter of the column; its button stays hidden
+                slicer.Select("East");
+                CollectionAssert.AreEqual(new[] { "East" }, slicer.SelectedItems);
+                Assert.AreEqual("<filterColumn colId=\"0\" hiddenButton=\"1\"><filters><filter val=\"East\" /></filters></filterColumn>" +
+                                "<filterColumn colId=\"1\" hiddenButton=\"1\" /><filterColumn colId=\"2\" hiddenButton=\"1\" />", InnerOf(first(p)));
+                Assert.AreEqual("2,3,5,6,7,9", HiddenRows(ws, 2, 9));
+                Assert.IsFalse(table.ShowFilter);
+                slicer.ClearSelection();
+                Assert.AreEqual(hidden, InnerOf(first(p)));
+                Assert.AreEqual("", HiddenRows(ws, 2, 9));
+
+                // a second slicer finds the autofilter and leaves it as it is
+                var product = ws.Drawings.AddTableSlicer(table.Columns["Product"]);
+                Assert.AreEqual(hidden, InnerOf(first(p)));
+
+                // ShowFilter shows the buttons, and hides them again without taking the autofilter from the slicers
+                table.ShowFilter = true;
+                Assert.IsTrue(table.ShowFilter);
+                Assert.AreEqual("", InnerOf(first(p)));
+                slicer.Select("West");
+                table.ShowFilter = false;
+                Assert.IsFalse(table.ShowFilter);
+                Assert.IsNotNull(table.AutoFilter, "a table with a slicer keeps its autofilter");
+                Assert.AreEqual("<filterColumn colId=\"0\" hiddenButton=\"1\"><filters><filter val=\"West\" /></filters></filterColumn>" +
+                                "<filterColumn colId=\"1\" hiddenButton=\"1\" /><filterColumn colId=\"2\" hiddenButton=\"1\" />", InnerOf(first(p)));
+                table.ShowFilter = true;
+                Assert.AreEqual("<filterColumn colId=\"0\"><filters><filter val=\"West\" /></filters></filterColumn>", InnerOf(first(p)), "the filter stays when the buttons show");
+                table.ShowFilter = false;
+
+                // loaded: the same, read from the file
+                using (var r = Reload(p))
+                {
+                    var rt = r.Workbook.Worksheets["Data"].Tables[0];
+                    Assert.IsFalse(rt.ShowFilter);
+                    Assert.IsNotNull(rt.AutoFilter);
+                    Assert.IsTrue(rt.AutoFilter.IsFiltered(0)); Assert.IsFalse(rt.AutoFilter.IsFiltered(1));
+                    rt.ShowFilter = false;
+                    Assert.IsNotNull(rt.AutoFilter, "the slicers of the loaded workbook keep it");
+                }
+
+                // without a slicer the autofilter goes, as before
+                ws.Drawings.Remove(slicer);
+                ws.Drawings.Remove(product);
+                Assert.IsNotNull(table.AutoFilter, "removing a slicer leaves the table as it is");
+                table.ShowFilter = false;
+                Assert.IsNull(table.AutoFilter);
+                Assert.AreEqual("tableColumns", first(p).LocalName);
+            }
+
+            // a table that shows its filter buttons is not changed
+            using (var p = SalesPackage())
+            {
+                var ws = p.Workbook.Worksheets["Data"];
+                ws.Drawings.AddTableSlicer(ws.Tables[0].Columns["Region"]);
+                Assert.IsTrue(ws.Tables[0].ShowFilter);
+                Assert.AreEqual("", InnerOf(first(p)));
+            }
+
+            // with a total row: the autofilter stops above it
+            using (var p = SalesPackage())
+            {
+                var ws = p.Workbook.Worksheets["Data"];
+                var table = ws.Tables[0];
+                table.ShowTotal = true;
+                table.ShowFilter = false;
+                ws.Drawings.AddTableSlicer(table.Columns["Product"]);
+                XmlElement af = first(p);
+                Assert.AreEqual("A1:C9", af.GetAttribute("ref"));
+                Assert.AreEqual("A1:C10", ((XmlElement)af.ParentNode).GetAttribute("ref"));
+                Assert.AreEqual(hidden, InnerOf(af));
+            }
+
+            // a table without a header row can not have an autofilter: the slicer is made, and selects nothing
+            using (var p = SalesPackage())
+            {
+                var ws = p.Workbook.Worksheets["Data"];
+                var table = ws.Tables[0];
+                table.ShowHeader = false;
+                var slicer = ws.Drawings.AddTableSlicer(table.Columns["Region"]);
+                Assert.IsNull(table.AutoFilter);
+                Assert.AreEqual("tableColumns", first(p).LocalName);
+                Assert.ThrowsException<InvalidOperationException>(() => slicer.Select("East"));
+                slicer.ClearSelection();
+                Assert.AreEqual(0, slicer.SelectedItems.Length);
+            }
+        }
+
         [TestMethod]
         public void Table_slicers_follow_a_deleted_table()
         {
