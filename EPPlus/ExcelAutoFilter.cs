@@ -216,7 +216,8 @@ namespace OfficeOpenXml
             return false;
         }
 
-        // Takes the filter off a filterColumn: the element is removed, unless it says how the button shows; then its criteria are
+        // Takes the filter off a filterColumn: the element is removed, unless it says how the button shows (hiddenButton,
+        // showButton); then only its criteria are taken out
         void ClearFilterColumn(XmlElement filterColumn)
         {
             if (!HasButtonAttribute(filterColumn))
