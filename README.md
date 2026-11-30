@@ -36,6 +36,7 @@ Full list with file names: [CHANGES.md](CHANGES.md). Every change is also marked
 
 | Version | Change |
 |---|---|
+| 4.5.3.8-ora.9 (not released yet) | The outline colour of a series of a chart of Excel 2016: `serie.BorderColor`; in a box and whisker chart it is also the whiskers, the median line and the mean marker, which a fill alone leaves in the automatic colour (#83) |
 | 4.5.3.8-ora.8 | A slicer of a table without filter buttons has its items in Excel: `AddTableSlicer` gives the table an autofilter with hidden buttons. `table.ShowFilter` is whether the buttons show; `table.AutoFilter` is there also when they are hidden (#76) |
 | | A filter column that only hides its button (`hiddenButton`, a table whose filter buttons are switched off in Excel) is not taken for a filter and keeps its button hidden (#77) |
 | 4.5.3.8-ora.7 | The colour of a series of a chart of Excel 2016: `chart.Series[0].Color = Color.SeaGreen;`, and the line of a Pareto chart: `LineColor` (#73) |

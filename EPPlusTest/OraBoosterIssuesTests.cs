@@ -2769,6 +2769,42 @@ namespace EPPlusTest
             }
         }
 
+        // #83: the outline of a series of a chart of Excel 2016: a:ln in the cx:spPr of the series, after the fill; alone when the
+        // series has no fill; the line of a Pareto chart keeps its own series
+        [TestMethod]
+        public void Series_of_extended_charts_have_an_outline_colour()
+        {
+            Func<XmlNode, string> plain = n => n.InnerXml.Replace(" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"", "");
+            foreach (eChartExType type in Enum.GetValues(typeof(eChartExType)))
+            {
+                using (var p = new ExcelPackage())
+                {
+                    ExcelChartEx chart = ExtendedChart(p, type);
+                    bool hierarchy = type == eChartExType.Treemap || type == eChartExType.Sunburst;
+                    var s = chart.Series.Add("C2:C7", hierarchy ? "A2:B7" : "B2:B7");
+                    s.HeaderAddress = chart.WorkSheet.Cells["C1"];
+                    s.Color = s_green;
+                    s.BorderColor = s_blue;
+                    s.LineColor = s_red;
+                    if (type == eChartExType.BoxWhisker) chart.Series.Add("C2:C7", "B2:B7").BorderColor = s_red;   // an outline and no fill
+
+                    XmlElement space = SavedSheet(p, "xl/charts/chartEx1.xml");
+                    var ns = CxNs(space);
+                    XmlNode first = space.SelectSingleNode("cx:chart/cx:plotArea/cx:plotAreaRegion/cx:series[1]", ns);
+                    string order = string.Join(",", first.ChildNodes.OfType<XmlElement>().Select(e => e.LocalName));
+                    Assert.IsTrue(order.StartsWith("tx,spPr,", StringComparison.Ordinal), type + ": " + order);
+                    Assert.AreEqual("<a:solidFill><a:srgbClr val=\"00B050\" /></a:solidFill><a:ln><a:solidFill><a:srgbClr val=\"0070C0\" /></a:solidFill></a:ln>",
+                        plain(first.SelectSingleNode("cx:spPr", ns)), type.ToString());
+                    if (type == eChartExType.BoxWhisker)
+                        Assert.AreEqual("<a:ln><a:solidFill><a:srgbClr val=\"C00000\" /></a:solidFill></a:ln>",
+                            plain(space.SelectSingleNode("cx:chart/cx:plotArea/cx:plotAreaRegion/cx:series[2]/cx:spPr", ns)));
+                    if (type == eChartExType.Pareto)
+                        Assert.AreEqual("<a:ln><a:solidFill><a:srgbClr val=\"C00000\" /></a:solidFill></a:ln>",
+                            plain(space.SelectSingleNode("cx:chart/cx:plotArea/cx:plotAreaRegion/cx:series[@layoutId='paretoLine']/cx:spPr", ns)));
+                }
+            }
+        }
+
         // #34 (B5 of #8): saving and loading with asynchronous input and output.
         // A stream like the response of a web server that does not allow synchronous input and output: every synchronous read,
         // write and flush throws.
